@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fcfcfc">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="寒号鸟游泳健身">
+<link rel="apple-touch-icon" sizes="180x180" href="./wechat-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./wechat-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>寒号鸟游泳健身</title>
 <style>
   * { box-sizing: border-box }
@@ -29,6 +35,7 @@
   }
   button:active { opacity: .55 }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+  .touch-input button:focus-visible { outline: none }
   svg { display: block }
   [hidden] { display: none !important }
 
@@ -127,20 +134,122 @@
   }
   nav svg { width: calc(84 * var(--u)); height: calc(84 * var(--u)); flex: none }
   nav [aria-current] { color: var(--accent) }
-  /* 对话框与返回操作仅使用当前页面已有的本地数据。 */
+  /* 让小程序窗口、菜单和扫描层共用同一套宽度。 */
   dialog {
-    padding: 0; border: 0; color: inherit; text-align: center; background: #fff;
-    width: calc(1200 * var(--u)); max-width: 94vw;
-    border-radius: calc(46 * var(--u)); overscroll-behavior: contain;
+    padding: 0; border: 0; max-width: none; max-height: none;
+    color: white; overscroll-behavior: contain;
+    position: fixed; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
   }
-  dialog::backdrop { background: #0005; overflow: hidden; overscroll-behavior: contain }
-  dialog p, dialog button {
-    display: block; width: 100%; padding: calc(48 * var(--u)) 0;
-    border-bottom: 1px solid #f0f0f0;
+  dialog::backdrop { background: transparent; overflow: hidden; overscroll-behavior: contain }
+  #options {
+    --popover: #4c4c4c;
+    margin: 0; inset: calc(151 * var(--u)) calc(50% - 653 * var(--u)) auto auto;
+    width: max(146px, calc(526 * var(--u))); background: var(--popover);
+    border-radius: calc(26 * var(--u)); overflow: visible;
+    box-shadow: 0 4px 18px #0002; font-size: max(15px, calc(55 * var(--u)));
+    transform-origin: calc(100% - 253 * var(--u)) top;
+    animation: drop-in .15s ease-out;
   }
-  dialog p { color: var(--label); font-size: .9em }
-  dialog button:last-child { color: var(--accent); border-bottom: 0 }
-  dialog button:active { background: var(--page) }
+  #options::before {
+    content: ""; position: absolute; top: 0; right: calc(253 * var(--u));
+    width: .74em; height: .74em; border-radius: .1em;
+    transform: translate(50%,-43%) rotate(45deg); background: var(--popover);
+  }
+  #options form { overflow: auto; max-height: calc(100dvh - 50px); border-radius: inherit }
+  #options button {
+    position: relative; width: 100%; padding: 0 1em;
+    display: flex; align-items: center; gap: .85em; height: 3.05em;
+  }
+  #options button + button::before {
+    content: ""; position: absolute; top: 0; left: 3.15em; right: 0;
+    height: 1px; background: #ffffff24; transform: scaleY(.5);
+  }
+  #options button:active { background: #ffffff12; opacity: 1 }
+  #options svg {
+    width: 1.36em; height: 1.36em; fill: none; stroke: currentColor;
+    stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+  }
+  @keyframes drop-in { from { opacity: 0; transform: translateY(-4px) scale(.95) } }
+
+  /* 扫描效果只由 CSS 和 SVG 绘制。 */
+  #scanner {
+    inset: 0; margin: 0 auto; width: calc(1368 * var(--u)); height: 100%;
+    overflow: hidden; text-align: center; background: #0c1110;
+    font-size: max(16px, calc(58 * var(--u)));
+  }
+  #scanner[open] {
+    display: grid; grid-template-rows: 3.2em minmax(0,1fr) 5.5em;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: scan-in .2s ease-out;
+  }
+  #scanner::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(#060909c9,transparent 27%,transparent 57%,#070909e6 92%),
+      radial-gradient(ellipse at 50% 44%, #42534e, #202c29 56%, #101818);
+  }
+  .scan-top {
+    position: relative; z-index: 1; display: grid; place-items: center;
+    font-weight: 500; letter-spacing: .04em;
+  }
+  .scan-top button {
+    position: absolute; left: .15em; width: 3em; height: 100%; display: grid; place-items: center;
+  }
+  .scan-top svg { width: 1.45em; height: 1.45em }
+  .scan-body {
+    position: relative; display: grid; align-content: center; justify-items: center;
+    gap: 1.45em;
+  }
+  .viewfinder {
+    position: relative; width: min(68%, 48vh); width: min(68%, 48dvh);
+    aspect-ratio: 1; border-radius: 4px;
+    box-shadow: 0 0 0 120vmax #0308085c, inset 0 0 0 1px #ffffff22;
+    background: radial-gradient(ellipse at 35% 30%, #9ab3a716, transparent 70%);
+  }
+  .viewfinder svg {
+    position: absolute; inset: -1px; width: calc(100% + 2px);
+    fill: none; stroke: #5af7a1; stroke-width: 3; stroke-linecap: square;
+  }
+  .sweep { position: absolute; inset: 0; overflow: hidden; border-radius: inherit }
+  .beam {
+    position: absolute; inset: 0; height: 100%;
+    animation: scan 2.45s cubic-bezier(.36,.17,.51,.89) infinite;
+  }
+  .beam::before, .beam::after { content: ""; position: absolute; inset-inline: 0; bottom: 0 }
+  .beam::before {
+    height: 34%;
+    background:
+      repeating-linear-gradient(90deg, #b9ffde24 0 1px, transparent 1px 11px),
+      repeating-linear-gradient(0deg, #b9ffde24 0 1px, transparent 1px 11px),
+      linear-gradient(transparent, #04ee7d5e);
+    -webkit-mask-image: linear-gradient(transparent, black);
+    mask-image: linear-gradient(transparent, black);
+  }
+  .beam::after {
+    height: 2px; background: linear-gradient(90deg,#24f992, #effff6 45% 55%, #24f992);
+    box-shadow: 0 0 5px #0aff97, 0 0 15px #0aff97da, 0 0 24px #00ef8aad;
+  }
+  .scan-hint { position: relative; color: #ffffffdc; font-size: .86em; letter-spacing: .05em }
+  .cancel-scan {
+    position: relative; place-self: center; border-radius: 2em; width: 6.6em;
+    min-height: 44px; height: 2.7em; background: #ffffff1c; border: 1px solid #ffffff26;
+  }
+  @keyframes scan {
+    0% { transform: translateY(-100%); opacity: 0 }
+    8%, 87% { opacity: 1 }
+    98%, 100% { transform: translateY(0); opacity: 0 }
+  }
+  @keyframes scan-in { from { opacity: .3; transform: translateY(8px) } }
+  @media (max-height: 500px) {
+    #scanner[open] { grid-template-rows: 3em minmax(0,1fr) 3.5em }
+    .scan-body { gap: .55em }
+    .viewfinder { width: min(60%, 42vh) }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #scanner[open], #options { animation: none }
+    .beam { transform: translateY(-50%); animation: none }
+  }
   .reopen {
     font-size: clamp(16px, 4cqi, 36px); position: absolute; inset: 0; padding: .8em 2em;
     margin: auto; width: fit-content; height: fit-content; color: white;
@@ -151,6 +260,10 @@
     content: ""; background: #636363; width: calc(279 * var(--u));
     height: calc(10 * var(--u)); position: relative; left: calc(-.5 * var(--u));
     border-radius: 999px;
+  }
+  @media (display-mode: standalone) {
+    .gesture { display: none }
+    footer { padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bar) }
   }
 </style>
 <style>
@@ -186,7 +299,7 @@
           <circle cx="254.7" cy="56.5" r="11"/>
         </g>
       </svg>
-      <button type="button" id="more" commandfor="options" command="show-modal" aria-label="更多" aria-haspopup="dialog"></button>
+      <button type="button" id="more" commandfor="options" command="show-modal" aria-label="更多" aria-controls="options" aria-haspopup="dialog"></button>
       <button type="button" id="close" aria-label="关闭"></button>
     </div>
   </header>
@@ -230,13 +343,47 @@
     </nav>
     <div class="gesture" aria-hidden="true"></div>
   </footer>
-  <dialog id="options" aria-labelledby="options-title" closedby="any">
-    <p id="options-title">寒号鸟游泳健身</p>
+  <dialog id="options" aria-label="更多" closedby="any">
     <form method="dialog">
-      <button value="discover">门店信息</button>
-      <button value="profile">可用时段</button>
-      <button value="cancel">取消</button>
+      <button value="scan" aria-haspopup="dialog" aria-controls="scanner">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/>
+        </svg>
+        扫一扫
+      </button>
+      <button value="discover">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2.5 9 5 3.5h14L21.5 9a3.17 3.17 0 0 1-6.33 0 3.17 3.17 0 0 1-6.34 0A3.17 3.17 0 0 1 2.5 9ZM4.5 12v8.5h15V12M10 20.5v-5h4v5"/>
+        </svg>
+        门店信息
+      </button>
+      <button value="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.4"/><path d="M12 6.4v6l4 2.3"/>
+        </svg>
+        可用时段
+      </button>
     </form>
+  </dialog>
+  <dialog id="scanner" aria-labelledby="scan-title" aria-describedby="scan-hint">
+    <div class="scan-top">
+      <button type="button" aria-label="返回" autofocus>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15.5 3.5 7 12l8.5 8.5"/>
+        </svg>
+      </button>
+      <span id="scan-title">扫一扫</span>
+    </div>
+    <div class="scan-body">
+      <div class="viewfinder" aria-hidden="true">
+        <div class="sweep"><div class="beam"></div></div>
+        <svg viewBox="0 0 260 260">
+          <path d="M2 24V6Q2 2 6 2h18M236 2h18q4 0 4 4v18M258 236v18q0 4-4 4h-18M24 258H6q-4 0-4-4v-18"/>
+        </svg>
+      </div>
+      <p id="scan-hint" class="scan-hint">模拟扫描中</p>
+    </div>
+    <button type="button" class="cancel-scan">取消</button>
   </dialog>
 </div>
 <button class="reopen" type="button" hidden>重新打开</button>
@@ -248,7 +395,13 @@
   const title = find('h1');
   const tabs = [...document.querySelectorAll('nav button')];
   const dialog = find('#options');
+  const scanner = find('#scanner');
   const reopen = find('.reopen');
+  // WebKit 在触摸打开对话框后也会为首个按钮绘制键盘焦点框。
+  document.addEventListener('pointerdown', e => {
+    app.classList.toggle('touch-input', e.pointerType === 'touch');
+  }, true);
+  document.addEventListener('keydown', () => app.classList.remove('touch-input'), true);
   const pages = {
     index:    { title: find('#store').textContent, cards: ['device', 'venue', 'access'] },
     discover: { title: '发现更多', cards: ['venue'] },
@@ -295,9 +448,15 @@
     });
   }
   dialog.addEventListener('close', () => {
-    if (Object.hasOwn(pages, dialog.returnValue)) showPage(dialog.returnValue);
+    const choice = dialog.returnValue;
     dialog.returnValue = '';
+    if (choice === 'scan') scanner.showModal();
+    else if (Object.hasOwn(pages, choice)) showPage(choice);
   });
+  scanner.querySelectorAll('button').forEach(button => {
+    button.addEventListener('click', () => scanner.close());
+  });
+  scanner.addEventListener('close', () => find('#more').focus({ preventScroll: true }));
 })();
 </script>
 <!-- Web fonts

@@ -1,0 +1,15 @@
+{
+  "name": "寒号鸟游泳健身",
+  "short_name": "寒号鸟游泳健身",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f7",
+  "theme_color": "#fcfcfc",
+  "icons": [
+    { "src": "./wechat-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./wechat-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
