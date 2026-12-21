@@ -145,7 +145,7 @@
   #options {
     --popover: #4c4c4c;
     margin: 0; inset: calc(151 * var(--u)) calc(50% - 653 * var(--u)) auto auto;
-    width: max(146px, calc(526 * var(--u))); background: var(--popover);
+    width: max(124px, calc(444 * var(--u))); background: var(--popover);
     border-radius: calc(26 * var(--u)); overflow: visible;
     box-shadow: 0 4px 18px #0002; font-size: max(15px, calc(55 * var(--u)));
     transform-origin: calc(100% - 253 * var(--u)) top;
@@ -156,14 +156,9 @@
     width: .74em; height: .74em; border-radius: .1em;
     transform: translate(50%,-43%) rotate(45deg); background: var(--popover);
   }
-  #options form { overflow: auto; max-height: calc(100dvh - 50px); border-radius: inherit }
   #options button {
-    position: relative; width: 100%; padding: 0 1em;
-    display: flex; align-items: center; gap: .85em; height: 3.05em;
-  }
-  #options button + button::before {
-    content: ""; position: absolute; top: 0; left: 3.15em; right: 0;
-    height: 1px; background: #ffffff24; transform: scaleY(.5);
+    position: relative; width: 100%; border-radius: inherit;
+    display: flex; align-items: center; justify-content: center; gap: .75em; height: 3.05em;
   }
   #options button:active { background: #ffffff12; opacity: 1 }
   #options svg {
@@ -172,8 +167,9 @@
   }
   @keyframes drop-in { from { opacity: 0; transform: translateY(-4px) scale(.95) } }
 
-  /* 扫描效果只由 CSS 和 SVG 绘制。 */
+  /* 视频直接播放本机相机流，取景框和扫光独立叠加。 */
   #scanner {
+    --sweep-duration: 2450ms;
     inset: 0; margin: 0 auto; width: calc(1368 * var(--u)); height: 100%;
     overflow: hidden; text-align: center; background: #0c1110;
     font-size: max(16px, calc(58 * var(--u)));
@@ -183,11 +179,13 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
     animation: scan-in .2s ease-out;
   }
-  #scanner::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background:
-      linear-gradient(#060909c9,transparent 27%,transparent 57%,#070909e6 92%),
-      radial-gradient(ellipse at 50% 44%, #42534e, #202c29 56%, #101818);
+  #camera {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; object-fit: cover; background: #101716;
+  }
+  .shade {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(#050808b0,transparent 25%,transparent 65%,#050808cd);
   }
   .scan-top {
     position: relative; z-index: 1; display: grid; place-items: center;
@@ -199,13 +197,12 @@
   .scan-top svg { width: 1.45em; height: 1.45em }
   .scan-body {
     position: relative; display: grid; align-content: center; justify-items: center;
-    gap: 1.45em;
+    padding-bottom: 2.5em;
   }
   .viewfinder {
     position: relative; width: min(68%, 48vh); width: min(68%, 48dvh);
     aspect-ratio: 1; border-radius: 4px;
     box-shadow: 0 0 0 120vmax #0308085c, inset 0 0 0 1px #ffffff22;
-    background: radial-gradient(ellipse at 35% 30%, #9ab3a716, transparent 70%);
   }
   .viewfinder svg {
     position: absolute; inset: -1px; width: calc(100% + 2px);
@@ -214,7 +211,7 @@
   .sweep { position: absolute; inset: 0; overflow: hidden; border-radius: inherit }
   .beam {
     position: absolute; inset: 0; height: 100%;
-    animation: scan 2.45s cubic-bezier(.36,.17,.51,.89) infinite;
+    animation: scan var(--sweep-duration) cubic-bezier(.36,.17,.51,.89) infinite;
   }
   .beam::before, .beam::after { content: ""; position: absolute; inset-inline: 0; bottom: 0 }
   .beam::before {
@@ -230,7 +227,17 @@
     height: 2px; background: linear-gradient(90deg,#24f992, #effff6 45% 55%, #24f992);
     box-shadow: 0 0 5px #0aff97, 0 0 15px #0aff97da, 0 0 24px #00ef8aad;
   }
-  .scan-hint { position: relative; color: #ffffffdc; font-size: .86em; letter-spacing: .05em }
+  #scanner:not([data-state="live"]) .sweep { display: none }
+  .camera-status {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; gap: .9em;
+    padding: 0 1.1em; font-size: .88em; line-height: 1.6; color: #fff;
+    background: #101716da;
+  }
+  #retry-camera {
+    padding: .55em 1.4em; min-height: 44px; border-radius: .45em;
+    background: #07c160; color: #071a12; font-weight: 500;
+  }
   .cancel-scan {
     position: relative; place-self: center; border-radius: 2em; width: 6.6em;
     min-height: 44px; height: 2.7em; background: #ffffff1c; border: 1px solid #ffffff26;
@@ -243,7 +250,8 @@
   @keyframes scan-in { from { opacity: .3; transform: translateY(8px) } }
   @media (max-height: 500px) {
     #scanner[open] { grid-template-rows: 3em minmax(0,1fr) 3.5em }
-    .scan-body { gap: .55em }
+    .scan-body { padding-bottom: 0 }
+    .camera-status { padding: 0 .6em; gap: .4em; font-size: .8em }
     .viewfinder { width: min(60%, 42vh) }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -344,30 +352,18 @@
     <div class="gesture" aria-hidden="true"></div>
   </footer>
   <dialog id="options" aria-label="更多" closedby="any">
-    <form method="dialog">
-      <button value="scan" aria-haspopup="dialog" aria-controls="scanner">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/>
-        </svg>
-        扫一扫
-      </button>
-      <button value="discover">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M2.5 9 5 3.5h14L21.5 9a3.17 3.17 0 0 1-6.33 0 3.17 3.17 0 0 1-6.34 0A3.17 3.17 0 0 1 2.5 9ZM4.5 12v8.5h15V12M10 20.5v-5h4v5"/>
-        </svg>
-        门店信息
-      </button>
-      <button value="profile">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.4"/><path d="M12 6.4v6l4 2.3"/>
-        </svg>
-        可用时段
-      </button>
-    </form>
+    <button type="button" id="open-scan" aria-haspopup="dialog" aria-controls="scanner">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/>
+      </svg>
+      扫一扫
+    </button>
   </dialog>
-  <dialog id="scanner" aria-labelledby="scan-title" aria-describedby="scan-hint">
+  <dialog id="scanner" aria-labelledby="scan-title">
+    <video id="camera" autoplay muted playsinline disablepictureinpicture aria-hidden="true"></video>
+    <div class="shade" aria-hidden="true"></div>
     <div class="scan-top">
-      <button type="button" aria-label="返回" autofocus>
+      <button type="button" data-dismiss aria-label="返回" autofocus>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M15.5 3.5 7 12l8.5 8.5"/>
         </svg>
@@ -375,15 +371,18 @@
       <span id="scan-title">扫一扫</span>
     </div>
     <div class="scan-body">
-      <div class="viewfinder" aria-hidden="true">
-        <div class="sweep"><div class="beam"></div></div>
-        <svg viewBox="0 0 260 260">
+      <div class="viewfinder">
+        <div class="sweep" aria-hidden="true"><div class="beam"></div></div>
+        <div class="camera-status">
+          <p id="camera-message" role="status"></p>
+          <button type="button" id="retry-camera" hidden>重试</button>
+        </div>
+        <svg viewBox="0 0 260 260" aria-hidden="true" pointer-events="none">
           <path d="M2 24V6Q2 2 6 2h18M236 2h18q4 0 4 4v18M258 236v18q0 4-4 4h-18M24 258H6q-4 0-4-4v-18"/>
         </svg>
       </div>
-      <p id="scan-hint" class="scan-hint">模拟扫描中</p>
     </div>
-    <button type="button" class="cancel-scan">取消</button>
+    <button type="button" class="cancel-scan" data-dismiss>取消</button>
   </dialog>
 </div>
 <button class="reopen" type="button" hidden>重新打开</button>
@@ -447,16 +446,134 @@
       if (event.target === dialog) dialog.close('cancel');
     });
   }
-  dialog.addEventListener('close', () => {
-    const choice = dialog.returnValue;
-    dialog.returnValue = '';
-    if (choice === 'scan') scanner.showModal();
-    else if (Object.hasOwn(pages, choice)) showPage(choice);
+  const video = find('#camera');
+  const message = find('#camera-message');
+  const retry = find('#retry-camera');
+  let session = null;
+
+  // iOS 需要在点击事件内启用音频，不能等到相机授权结束后再创建。
+  function enableSound() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return null;
+    try {
+      const ctx = new Audio();
+      ctx.resume().catch(() => {});
+      return ctx;
+    } catch { return null; }
+  }
+  function playChime(ctx) {
+    if (!ctx || ctx.state !== 'running') return;
+    const start = ctx.currentTime + .01;
+    for (const [pitch, delay, length] of [[1174.66, 0, .1], [1760, .075, .19]]) {
+      const note = ctx.createOscillator();
+      const amp = ctx.createGain();
+      const at = start + delay;
+      note.frequency.value = pitch;
+      amp.gain.setValueAtTime(0, at);
+      amp.gain.linearRampToValueAtTime(.19, at + .006);
+      amp.gain.exponentialRampToValueAtTime(.0001, at + length);
+      note.connect(amp).connect(ctx.destination);
+      note.start(at);
+      note.stop(at + length);
+    }
+  }
+  function releaseCamera() {
+    const old = session;
+    session = null;
+    delete scanner.dataset.state;
+    if (!old) return;
+    clearTimeout(old.chime);
+    clearTimeout(old.timeout);
+    old.stream?.getTracks().forEach(track => track.stop());
+    video.pause();
+    video.srcObject = null;
+    old.audio?.close().catch(() => {});
+  }
+  function cameraError(text) {
+    releaseCamera();
+    message.textContent = text;
+    retry.hidden = false;
+    find('.camera-status').hidden = false;
+  }
+  async function startCamera() {
+    releaseCamera();
+    find('.camera-status').hidden = false;
+    message.textContent = '正在打开相机…';
+    retry.hidden = true;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      cameraError('当前环境无法使用相机，请用 Safari 打开。');
+      return;
+    }
+    const current = { audio: enableSound() };
+    session = current;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' } }
+      });
+      // 用户可能在等待权限时关闭了页面，或重新开始了一次扫描。
+      if (session !== current || !scanner.open || document.hidden) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      current.stream = stream;
+      const track = stream.getVideoTracks()[0];
+      const interrupted = () => {
+        if (session === current) cameraError('相机已中断，请重试。');
+      };
+      track.addEventListener('ended', interrupted, { once: true });
+      current.timeout = setTimeout(interrupted, 10000);
+      video.muted = true;
+      video.srcObject = stream;
+      await video.play();
+      if (session !== current) return;
+      function firstFrame() {
+        if (session !== current || !scanner.open || document.hidden) return;
+        clearTimeout(current.timeout);
+        find('.camera-status').hidden = true;
+        scanner.dataset.state = 'live';
+        // 仅在首轮扫光结束时响一次，与画面内容无关。
+        const duration = parseFloat(getComputedStyle(scanner).getPropertyValue('--sweep-duration'));
+        current.chime = setTimeout(() => {
+          if (session !== current || !scanner.open || document.hidden ||
+              track.readyState !== 'live' || track.muted || video.paused) return;
+          playChime(current.audio);
+        }, duration);
+      }
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(firstFrame);
+      else firstFrame();
+    } catch (error) {
+      if (session !== current) return;
+      const errors = {
+        NotAllowedError: '请允许此网站使用相机，然后重试。',
+        NotFoundError: '未找到可用的摄像头。',
+        NotReadableError: '相机暂时不可用，请关闭其他使用相机的应用后重试。'
+      };
+      cameraError(errors[error.name] || '无法打开相机，请重试。');
+    }
+  }
+  function closeScanner() {
+    releaseCamera();
+    if (scanner.open) scanner.close();
+  }
+  find('#open-scan').addEventListener('click', () => {
+    dialog.close();
+    scanner.showModal();
+    startCamera();
   });
-  scanner.querySelectorAll('button').forEach(button => {
-    button.addEventListener('click', () => scanner.close());
+  retry.addEventListener('click', startCamera);
+  scanner.querySelectorAll('[data-dismiss]').forEach(button => {
+    button.addEventListener('click', closeScanner);
   });
-  scanner.addEventListener('close', () => find('#more').focus({ preventScroll: true }));
+  scanner.addEventListener('close', () => {
+    if (scanner.open) return;
+    releaseCamera();
+    find('#more').focus({ preventScroll: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && scanner.open) closeScanner();
+  });
+  window.addEventListener('pagehide', closeScanner);
 })();
 </script>
 <!-- Web fonts
