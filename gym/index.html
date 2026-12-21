@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#fcfcfc">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="寒号鸟游泳健身">
+<meta name="application-name" content="weixin">
+<meta name="apple-mobile-web-app-title" content="weixin">
 <link rel="apple-touch-icon" sizes="180x180" href="./wechat-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./wechat-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -211,7 +212,7 @@
   .sweep { position: absolute; inset: 0; overflow: hidden; border-radius: inherit }
   .beam {
     position: absolute; inset: 0; height: 100%;
-    animation: scan var(--sweep-duration) cubic-bezier(.36,.17,.51,.89) infinite;
+    animation: scan var(--sweep-duration) cubic-bezier(.36,.17,.51,.89) forwards;
   }
   .beam::before, .beam::after { content: ""; position: absolute; inset-inline: 0; bottom: 0 }
   .beam::before {
@@ -464,6 +465,7 @@
   function playChime(ctx) {
     if (!ctx || ctx.state !== 'running') return;
     const start = ctx.currentTime + .01;
+    let lastNote;
     for (const [pitch, delay, length] of [[1174.66, 0, .1], [1760, .075, .19]]) {
       const note = ctx.createOscillator();
       const amp = ctx.createGain();
@@ -475,7 +477,9 @@
       note.connect(amp).connect(ctx.destination);
       note.start(at);
       note.stop(at + length);
+      lastNote = note;
     }
+    return lastNote;
   }
   function releaseCamera() {
     const old = session;
@@ -532,12 +536,20 @@
         clearTimeout(current.timeout);
         find('.camera-status').hidden = true;
         scanner.dataset.state = 'live';
-        // 仅在首轮扫光结束时响一次，与画面内容无关。
+        // 一轮扫光后播放提示音，等尾音结束再关闭相机。
         const duration = parseFloat(getComputedStyle(scanner).getPropertyValue('--sweep-duration'));
         current.chime = setTimeout(() => {
-          if (session !== current || !scanner.open || document.hidden ||
-              track.readyState !== 'live' || track.muted || video.paused) return;
-          playChime(current.audio);
+          if (session !== current || !scanner.open || document.hidden) return;
+          if (track.readyState !== 'live' || track.muted || video.paused) return interrupted();
+          const finish = () => {
+            if (session !== current || !scanner.open || document.hidden) return;
+            showPage('index');
+            closeScanner();
+          };
+          const lastNote = playChime(current.audio);
+          lastNote?.addEventListener('ended', finish, { once: true });
+          // 音频不可用或播放被系统暂停时也能自动返回。
+          current.timeout = setTimeout(finish, lastNote ? 900 : 280);
         }, duration);
       }
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(firstFrame);
